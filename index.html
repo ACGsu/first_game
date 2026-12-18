@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《不知道》— 星际反塔防教学 Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>《不知道》星际反塔防 · 教学关卡 Demo</h1>
+      <div class="subtitle">拖拽星图规划惯性航线 × 路径节点触发道具 × 真实天体物理</div>
+    </div>
+    <div id="levelTabs" class="level-tabs"></div>
+  </header>
+
+  <main>
+    <section class="board-section">
+      <div class="level-banner">
+        <div>
+          <h2 id="levelTitle"></h2>
+          <p id="levelSummary"></p>
+        </div>
+        <div class="row">
+          <button id="btnOpenGuide">📖 本关机制引导</button>
+          <span id="difficultyWrap" class="row">
+            <label style="font-size:12px;color:#94a3b8;">难度：</label>
+            <select id="difficultySelect">
+              <option value="easy">简单（领航模式 · 充裕转向 + 预览线）</option>
+              <option value="normal" selected>标准（战术模式 · 无预览线）</option>
+              <option value="hard">硬核（物理大师 · 极少转向 · 无预览线）</option>
+            </select>
+          </span>
+        </div>
+      </div>
+
+      <div class="control-hint-strip">
+        <div>
+          <strong>操作：</strong>【左键按住拖动】在起点设发射方向、在路径格设转向（每格限1次）；【右键点击路径格】弹出菜单部署道具触发或取消指令。
+        </div>
+        <div class="row">
+          <span id="previewBadge" style="font-size:11.5px;color:#7dd3fc;"></span>
+          <span id="turnBudgetBadge" class="turn-badge">剩余转向：3 / 3</span>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas"></canvas>
+      </div>
+
+      <div id="hoverBar" class="hover-bar">
+        移动鼠标到棋盘格查看天体机制与中子星周期说明，右键任意路径格部署道具。
+      </div>
+
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8;"></i>飞船 / 中子星(带周期T)</span>
+        <span><i class="dot" style="background:#fbbf24;"></i>正常恒星</span>
+        <span><i class="dot" style="background:#ef4444;"></i>红巨星(中心引爆/5格气壳)</span>
+        <span><i class="dot" style="background:#e0f2fe;border:1px solid #38bdf8;"></i>白矮星(3×3辐射)</span>
+        <span><i class="dot" style="background:#020617;border:2px solid #c084fc;"></i>黑洞(45°偏转/0.5x)</span>
+        <span><i class="dot" style="background:#14b8a6;"></i>行星道具点</span>
+        <span><i class="dot" style="background:#8b5cf6;"></i>星云</span>
+        <span><i class="dot" style="background:#78716c;"></i>小行星带</span>
+        <span><i class="dot" style="background:#e879f9;"></i>虫洞</span>
+        <span><i class="dot" style="background:#facc15;"></i>彗星</span>
+        <span><i class="dot" style="background:#eab308;border:1px dashed #fef08a;"></i>爆炸残余辐射区</span>
+        <span><i class="dot" style="background:#10b981;"></i>目标核心</span>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div id="statusBanner" class="status-banner"></div>
+
+      <div class="card">
+        <h3>
+          <span>飞船实时面板</span>
+          <span id="launchDirBadge" style="font-size:12px;color:#7dd3fc;">发射：→ 右</span>
+        </h3>
+        <div class="stats-grid">
+          <div class="stat-pill"><span class="label">生命值 HP</span><span id="statHp" class="val">3 / 3</span></div>
+          <div class="stat-pill"><span class="label">护盾层数</span><span id="statShield" class="val">0</span></div>
+          <div class="stat-pill"><span class="label">当前速度</span><span id="statSpeed" class="val">1.0x</span></div>
+          <div class="stat-pill"><span class="label">加速剩余</span><span id="statAccel" class="val">0 单位</span></div>
+          <div class="stat-pill"><span class="label">太阳帆剩余</span><span id="statSail" class="val">0 单位</span></div>
+          <div class="stat-pill"><span class="label">时间 / 尝试</span><span id="statTickAttempt" class="val">0 / 0</span></div>
+        </div>
+        <div id="bagRow" class="bag-row" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>飞船背包（可携带道具）</span>
+          <span id="bagCapLabel" style="font-size:12px;color:#94a3b8;">0 / 3 格</span>
+        </h3>
+        <div id="bagSlots" class="bag-slots"></div>
+        <div id="bagHint" style="font-size:11.5px;color:#8fa3bf;margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>演算控制</span>
+          <button id="speedToggleBtn" class="ghost">演播速度: 1x</button>
+        </h3>
+        <div class="row">
+          <button id="btnLaunch" class="primary">▶ 发射演算</button>
+          <button id="btnPause">⏸ 暂停</button>
+          <button id="btnStep">⏭ 单步</button>
+          <button id="btnReset">↺ 重置回规划</button>
+          <button id="btnResetFog" class="danger">重置黑夜情报/计数</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>演算日志</h3>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Floating Right-Click Context Menu for Path Nodes -->
+  <div id="tileContextMenu" class="tile-context-menu"></div>
+
+  <!-- Tutorial Guide Modal -->
+  <div id="guideModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="guideModalTitle">机制引导</h3>
+        <span id="guideModalPage" style="font-size:12px;color:#94a3b8;">1 / 2</span>
+      </div>
+      <div id="guideModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="guidePrevBtn">← 上一页</button>
+        <div class="row">
+          <button id="guideNextBtn">下一页 →</button>
+          <button id="guideCloseBtn" class="primary">我明白了，开始规划</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="engine.js"></script>
+  <script defer src="levels.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
